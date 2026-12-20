@@ -252,7 +252,7 @@ function buildScreen(dev) {
   el(screen, 'w mid', { x: X, y: y0, w: CW, h: titleH }, { fontSize: px(30) + 'px', color: C.dim }, 'PC Power')
 
   const st = { busy: false, armed: false, armTimer: null }
-  const onLook = { text: 'Power ON', size: px(40), normal: C.on, press: C.onPress }
+  const onLook = { text: 'Power ON', size: px(36), normal: C.on, press: C.onPress }
   const offLook = { text: 'Power OFF', size: px(28), normal: C.off, press: C.offPress }
   const armedLook = { text: 'Confirm OFF', size: px(28), normal: C.danger, press: C.dangerPress }
   const dim = { normal: C.busy, press: C.busy }

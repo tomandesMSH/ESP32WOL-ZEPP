@@ -94,7 +94,7 @@ Page(
       })
 
       const onY = y0 + titleH + px(14)
-      this.onLook = { text: 'Power ON', text_size: px(40), normal_color: C.on, press_color: C.onPress }
+      this.onLook = { text: 'Power ON', text_size: px(36), normal_color: C.on, press_color: C.onPress }
       this.setOn = makeButton({ x: Math.round((W - onD) / 2), y: onY, w: onD, h: onD }, this.onLook, () =>
         this.press('on'),
       )
