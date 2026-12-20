@@ -2,6 +2,8 @@ import { BasePage } from '@zeppos/zml/base-page'
 import * as zosUi from '@zos/ui'
 import { createWidget, widget, prop, align, text_style } from '@zos/ui'
 import { getDeviceInfo, SCREEN_SHAPE_ROUND } from '@zos/device'
+import { Vibrator, VIBRATOR_SCENE_SHORT_STRONG } from '@zos/sensor'
+import { setPageBrightTime, resetPageBrightTime } from '@zos/display'
 
 const { width: W, height: H, screenShape } = getDeviceInfo()
 const ROUND = screenShape === SCREEN_SHAPE_ROUND
@@ -36,6 +38,24 @@ function hideStatusBar() {
     if (typeof zosUi.setStatusBarVisible === 'function') zosUi.setStatusBarVisible(false)
   } catch (e) {
     /* not supported on this device */
+  }
+}
+
+function vibrate() {
+  try {
+    const v = new Vibrator()
+    if (VIBRATOR_SCENE_SHORT_STRONG != null) v.start({ mode: VIBRATOR_SCENE_SHORT_STRONG })
+    else v.start()
+  } catch (e) {
+    /* no motor or API mismatch: not worth failing over */
+  }
+}
+
+function keepScreenOn(ms) {
+  try {
+    setPageBrightTime({ brightTime: ms })
+  } catch (e) {
+    /* ignore */
   }
 }
 
@@ -141,6 +161,7 @@ Page(
       if (this.state.busy) return
       this.disarm()
       this.setBusy(true)
+      keepScreenOn(WAIT_TIMEOUT + SEND_TIMEOUT)
       this.setStatus('Sending…')
 
       this.request({ method: 'power.send', params: { cmd } }, { timeout: SEND_TIMEOUT })
@@ -152,6 +173,7 @@ Page(
         .then((res) => {
           if (res && res.ok) {
             this.setStatus(res.text, res.state === 'busy' ? C.danger : C.ok)
+            vibrate()
           } else {
             this.setStatus((res && res.message) || 'No reply from ESP', C.danger)
           }
@@ -166,6 +188,11 @@ Page(
 
     onDestroy() {
       if (this.state.armTimer) clearTimeout(this.state.armTimer)
+      try {
+        resetPageBrightTime()
+      } catch (e) {
+        /* ignore */
+      }
     },
   }),
 )
