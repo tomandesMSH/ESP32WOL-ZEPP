@@ -172,7 +172,9 @@ Page(
         })
         .then((res) => {
           if (res && res.ok) {
-            this.setStatus(res.text, res.state === 'busy' ? C.danger : C.ok)
+            // Any answer from the ESP is a confirmation; only busy/rejected are shown in red.
+            const good = res.state === 'starting' || res.state === 'stopping' || res.state === 'already'
+            this.setStatus(res.text, good ? C.ok : C.danger)
             vibrate()
           } else {
             this.setStatus((res && res.message) || 'No reply from ESP', C.danger)
