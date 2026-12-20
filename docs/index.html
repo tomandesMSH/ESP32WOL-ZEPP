@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC Power: switch your PC on from your Zepp OS watch</title>
+<meta name="description" content="A Zepp OS mini-app that turns your PC on and off through an ESP32 (ESP32WOL) and ntfy.">
+<style>
+  :root {
+    --bg: #f6f8f6;
+    --card: #ffffff;
+    --ink: #1f2328;
+    --muted: #656d76;
+    --line: #d8dee4;
+    --accent: #2ea043;
+    --accent-ink: #1a7f37;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1411;
+      --card: #171c19;
+      --ink: #eef2ef;
+      --muted: #9aa49e;
+      --line: #2c3430;
+      --accent-ink: #56d364;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 72px; }
+  a { color: var(--accent-ink); }
+  code { font-family: var(--mono); font-size: 0.9em; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+  header h1 { font-size: 40px; line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); font-size: 18px; max-width: 580px; }
+  header .links { margin-top: 16px; display: flex; gap: 20px; font-size: 15px; flex-wrap: wrap; }
+
+  h2 { font-size: 22px; margin: 64px 0 16px; }
+
+  /* Preview */
+  .preview { display: grid; grid-template-columns: 1fr 320px; gap: 32px; margin-top: 40px; align-items: start; }
+  .stage { display: flex; gap: 40px; justify-content: center; align-items: flex-end; flex-wrap: wrap; padding: 32px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+  .device { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0; }
+  .device figcaption { font-size: 13px; color: var(--muted); }
+  .bezel { background: #2b2b2b; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .bezel.square { border-radius: 54px; }
+  .bezel.round { border-radius: 50%; padding: 18px; }
+  .screen { position: relative; overflow: hidden; background: #000; transform-origin: top left; }
+  .screen.square { border-radius: 52px; }
+  .screen.round { border-radius: 50%; }
+  .w { position: absolute; display: flex; justify-content: center; text-align: center; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.2; }
+  .w.mid { align-items: center; }
+  .btn { position: absolute; display: flex; align-items: center; justify-content: center; color: #fff; cursor: pointer; user-select: none; border: 0; font-family: inherit; transition: background .15s; }
+  .screen.buzz { animation: buzz .35s linear; }
+  @keyframes buzz { 0%,100% { transform: var(--t) translateX(0); } 20%,60% { transform: var(--t) translateX(-3px); } 40%,80% { transform: var(--t) translateX(3px); } }
+
+  .controls { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .controls h3 { margin: 0 0 4px; font-size: 15px; }
+  .controls .hint { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+  .field { margin-bottom: 16px; }
+  .field label { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+  .field label span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  select { width: 100%; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+  .log { font-family: var(--mono); font-size: 12px; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 88px; white-space: pre-wrap; word-break: break-word; }
+
+  /* Info sections */
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  ol.steps { padding-left: 22px; margin: 0; }
+  ol.steps li { margin-bottom: 14px; }
+  ol.steps li p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+  pre { font-family: var(--mono); font-size: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 8px 0 0; }
+  footer { margin-top: 72px; font-size: 13px; color: var(--muted); }
+
+  @media (max-width: 860px) {
+    .preview { grid-template-columns: 1fr; }
+    .cols { grid-template-columns: 1fr; }
+    header h1 { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PC Power</h1>
+    <p>Switch your PC on from your wrist. A Zepp OS mini-app for the ESP32WOL board: tap Power ON, the ESP presses the power button, and the watch buzzes when it confirms.</p>
+    <div class="links">
+      <a href="https://github.com/tomandesMSH/ESP32WOL-ZEPP">Source on GitHub</a>
+      <a href="https://github.com/tomandesMSH/ESP32WOL">ESP32WOL firmware</a>
+      <a href="#install">Install</a>
+    </div>
+  </header>
+
+  <section class="preview" aria-label="Interactive preview">
+    <div class="stage" id="stage"></div>
+
+    <form class="controls" id="controls" onsubmit="return false">
+      <h3>Try it</h3>
+      <p class="hint">Tap the buttons on either watch. Power OFF needs a second tap within 4 s. Pick what the ESP answers below.</p>
+
+      <div class="field">
+        <label for="reply">ESP answers</label>
+        <select id="reply">
+          <option value="done">Command done</option>
+          <option value="already">PC already in that state</option>
+          <option value="busy">Busy (relay active)</option>
+          <option value="rejected">Unknown command (secret word mismatch)</option>
+          <option value="none">Nothing (ESP offline)</option>
+          <option value="phone">Phone not reachable</option>
+          <option value="config">No command topic set</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="delay">Reply after <span id="delayOut"></span></label>
+        <input type="range" id="delay" min="1" max="10" value="3">
+      </div>
+      <hr>
+      <div class="field">
+        <label>ntfy traffic</label>
+        <div class="log" id="log"></div>
+      </div>
+    </form>
+  </section>
+
+  <h2>How it works</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>Watch</h3>
+      <p>Big Power ON, smaller Power OFF with a confirm tap. The status line follows the command: Sending, Sent, then the ESP's answer or “No reply from ESP”.</p>
+    </div>
+    <div class="card">
+      <h3>Phone</h3>
+      <p>The side service in the Zepp app publishes <code>on</code> / <code>off</code> to your command topic and polls the reply topic for up to 20 s.</p>
+    </div>
+    <div class="card">
+      <h3>Private</h3>
+      <p>Topics and the optional token stay in the Zepp app's storage and are only sent to the ntfy server you set. Tokens never go over plain http.</p>
+    </div>
+  </div>
+
+  <h2 id="install">Install</h2>
+  <ol class="steps">
+    <li>
+      <strong>Set up the ESP</strong>
+      <p>Flash <a href="https://github.com/tomandesMSH/ESP32WOL">ESP32WOL</a> and note the server, topic, reply topic, token and secret word from its configuration.</p>
+    </li>
+    <li>
+      <strong>Install the tools</strong> (Node.js 18 or newer)
+      <pre>npm i -g @zeppos/zeus-cli
+git clone https://github.com/tomandesMSH/ESP32WOL-ZEPP
+cd ESP32WOL-ZEPP
+npm install</pre>
+    </li>
+    <li>
+      <strong>Turn on developer mode</strong>
+      <p>Zepp app → Profile → Settings → About, tap the Zepp logo 7 times.</p>
+    </li>
+    <li>
+      <strong>Put it on your watch</strong>
+      <pre>zeus login
+zeus preview</pre>
+      <p>Pick your watch, then scan the QR code in Zepp app → Profile → Settings → Developer Mode → Scan.</p>
+    </li>
+    <li>
+      <strong>Fill in the settings</strong>
+      <p>Zepp app → Profile → your watch → App Settings → PC Power. Enter the command topic (and the rest if you changed them on the ESP). The status card says <em>Ready</em> when everything is valid.</p>
+    </li>
+  </ol>
+
+  <footer>
+    Not affiliated with Zepp or ntfy. Public ntfy topics can be read by anyone who knows the name, so use a long random one.
+  </footer>
+</main>
+
+<script>
+// Mirrors the layout math in page/index.js so the preview matches the device.
+const DEVICES = [
+  { name: 'Amazfit Bip 6 · 390×450', W: 390, H: 450, round: false, display: 250 },
+  { name: 'Round · 480×480', W: 480, H: 480, round: true, display: 250 },
+]
+
+const C = {
+  text: '#ffffff', dim: '#8e8e93', on: '#2ea043', onPress: '#238636', off: '#2c2c2e', offPress: '#3a3a3c',
+  danger: '#e5484d', dangerPress: '#b3383c', busy: '#1c1c1e', ok: '#3fb950',
+}
+const CONFIRM_MS = 4000
+
+// Replies exactly as the ESP32WOL firmware sends them, and what the watch shows.
+const REPLIES = {
+  done: (cmd) => [cmd === 'on' ? "Prikaz 'on' proveden (stisk 500 ms)." : "Prikaz 'off' proveden (stisk 500 ms), PC by se mel korektne vypnout.",
+    cmd === 'on' ? 'PC is starting' : 'PC is shutting down', true],
+  already: (cmd) => [cmd === 'on' ? "PC uz bezi, prikaz 'on' ignorovan." : "PC uz nebezi, prikaz 'off' ignorovan.",
+    cmd === 'on' ? 'PC is already on' : 'PC is already off', true],
+  busy: (cmd) => [`Prikaz '${cmd}' ignorovan, rele je prave aktivni.`, 'ESP is busy, try again', false],
+  rejected: (cmd) => [`Neznamy prikaz 'pw ${cmd}'. Podporovane prikazy: on | off | kill | status`, 'ESP rejected it. Check the secret word.', false],
+}
+
+function el(parent, cls, box, style = {}, text) {
+  const e = document.createElement('div')
+  e.className = cls
+  Object.assign(e.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' }, style)
+  if (text != null) e.textContent = text
+  parent.appendChild(e)
+  return e
+}
+
+function makeButton(screen, box, look, onTap) {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = 'btn'
+  Object.assign(b.style, {
+    left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px',
+    borderRadius: Math.round(Math.min(box.w, box.h) / 2) + 'px',
+  })
+  let cur = look
+  const paint = (pressed) => { b.style.background = pressed ? cur.press : cur.normal }
+  b.addEventListener('pointerdown', () => paint(true))
+  b.addEventListener('pointerup', () => paint(false))
+  b.addEventListener('pointerleave', () => paint(false))
+  b.addEventListener('click', onTap)
+  screen.appendChild(b)
+  const set = (l) => { cur = l; b.textContent = l.text; b.style.fontSize = l.size + 'px'; paint(false) }
+  set(look)
+  return set
+}
+
+function buildScreen(dev) {
+  const { W, H, round } = dev
+  const S = (W / 480) * (round ? 0.85 : 1)
+  const px = (n) => Math.round(n * S)
+  const X = Math.round(round ? W * 0.14 : W * 0.06)
+  const CW = W - 2 * X
+
+  const screen = document.createElement('div')
+  screen.className = 'screen ' + (round ? 'round' : 'square')
+  Object.assign(screen.style, { width: W + 'px', height: H + 'px' })
+
+  const titleH = px(44), onD = px(200), offW = px(220), offH = px(72), statusH = px(84)
+  const total = titleH + px(14) + onD + px(24) + offH + px(14) + statusH
+  const y0 = Math.max(round ? Math.round(H * 0.08) : px(10), Math.round((H - total) / 2))
+
+  el(screen, 'w mid', { x: X, y: y0, w: CW, h: titleH }, { fontSize: px(30) + 'px', color: C.dim }, 'PC Power')
+
+  const st = { busy: false, armed: false, armTimer: null }
+  const onLook = { text: 'Power ON', size: px(40), normal: C.on, press: C.onPress }
+  const offLook = { text: 'Power OFF', size: px(28), normal: C.off, press: C.offPress }
+  const armedLook = { text: 'Confirm OFF', size: px(28), normal: C.danger, press: C.dangerPress }
+  const dim = { normal: C.busy, press: C.busy }
+
+  const onY = y0 + titleH + px(14)
+  const setOn = makeButton(screen, { x: Math.round((W - onD) / 2), y: onY, w: onD, h: onD }, onLook, () => press('on'))
+  const offY = onY + onD + px(24)
+  const setOff = makeButton(screen, { x: Math.round((W - offW) / 2), y: offY, w: offW, h: offH }, offLook, pressOff)
+  const status = el(screen, 'w', { x: X, y: offY + offH + px(14), w: CW, h: statusH }, { fontSize: px(24) + 'px', color: C.dim }, '')
+
+  const setStatus = (t, color) => { status.textContent = t; status.style.color = color || C.dim }
+  const setBusy = (b) => { st.busy = b; setOn(b ? { ...onLook, ...dim } : onLook); setOff(b ? { ...offLook, ...dim } : offLook) }
+  const disarm = () => {
+    clearTimeout(st.armTimer); st.armTimer = null
+    if (st.armed) { st.armed = false; setOff(offLook) }
+  }
+
+  function pressOff() {
+    if (st.busy) return
+    if (st.armed) { disarm(); press('off'); return }
+    st.armed = true
+    setOff(armedLook)
+    setStatus('Tap again to turn the PC off')
+    st.armTimer = setTimeout(() => { disarm(); setStatus('') }, CONFIRM_MS)
+  }
+
+  function buzz() {
+    screen.classList.remove('buzz'); void screen.offsetWidth; screen.classList.add('buzz')
+  }
+
+  function press(cmd) {
+    if (st.busy) return
+    disarm()
+    setBusy(true)
+    setStatus('Sending…')
+    const reply = $('reply').value
+    const delay = +$('delay').value * 1000
+    const later = (ms, fn) => setTimeout(fn, ms)
+
+    if (reply === 'phone') return later(1500, () => { setStatus('Phone not reachable. Is the Zepp app open?', C.danger); setBusy(false) })
+    if (reply === 'config') return later(400, () => { setStatus('No command topic. Set it in the Zepp app.', C.danger); setBusy(false) })
+
+    later(500, () => {
+      log(`POST /my-topic  "${cmd}"`)
+      setStatus('Sent, waiting for ESP…')
+      if (reply === 'none') return later(20000, () => { setStatus('No reply from ESP', C.danger); setBusy(false) })
+      later(delay, () => {
+        const [raw, text, good] = REPLIES[reply](cmd)
+        log(`GET  /my-topic-status/json  ← "${raw}"`)
+        setStatus(text, good ? C.ok : C.danger)
+        buzz()
+        setBusy(false)
+      })
+    })
+  }
+
+  // Scale the true-pixel screen down to its display size.
+  const scale = dev.display / W
+  screen.style.setProperty('--t', `scale(${scale})`)
+  screen.style.transform = `scale(${scale})`
+  const holder = document.createElement('div')
+  Object.assign(holder.style, { width: W * scale + 'px', height: H * scale + 'px' })
+  holder.appendChild(screen)
+  return holder
+}
+
+const $ = (id) => document.getElementById(id)
+const lines = []
+function log(t) {
+  lines.push(t)
+  $('log').textContent = lines.slice(-4).join('\n')
+}
+
+for (const dev of DEVICES) {
+  const fig = document.createElement('figure')
+  fig.className = 'device'
+  const bezel = document.createElement('div')
+  bezel.className = 'bezel ' + (dev.round ? 'round' : 'square')
+  bezel.appendChild(buildScreen(dev))
+  const cap = document.createElement('figcaption')
+  cap.textContent = dev.name
+  fig.append(bezel, cap)
+  $('stage').appendChild(fig)
+}
+
+const showDelay = () => { $('delayOut').textContent = $('delay').value + ' s' }
+$('delay').addEventListener('input', showDelay)
+showDelay()
+log('Waiting for a tap…')
+</script>
+</body>
+</html>
