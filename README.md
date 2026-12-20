@@ -3,6 +3,8 @@
 A Zepp OS mini-app that turns your PC on and off from your watch, through the
 [ESP32WOL](https://github.com/tomandesMSH/ESP32WOL) board and [ntfy](https://ntfy.sh).
 
+Interactive preview of the watch screen: <https://tomandes.eu/ESP32WOL-ZEPP/> (source in `docs/index.html`).
+
 ```
 app.js              App entry (zml BaseApp)
 page/index.js       Watch screen: big Power ON, smaller Power OFF (tap twice), status line
@@ -11,6 +13,7 @@ setting/index.js    Settings App (in the Zepp phone app): server, topics, token,
 shared/ntfy.js      URL/config validation, ntfy parsing, firmware reply matching (no Zepp APIs)
 tests/              node --test for shared/ntfy.js
 tools/make-icon.mjs Generates the app icon (npm run icon)
+docs/index.html     GitHub Pages preview (round + square screens, same layout math as the watch)
 app.json            Manifest: round ("r") and square ("s") screens, API 3.0+
 ```
 
