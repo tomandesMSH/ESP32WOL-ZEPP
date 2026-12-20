@@ -127,19 +127,13 @@ export function parsePublish(body) {
 }
 
 
-const ASCII = (s) =>
-  String(s)
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-
 /**
  * Map an ESP reply to a result for the command we sent, or null if the message is
  * unrelated (e.g. "ESP online", a status reply, an answer to someone else's command).
  * Result: { state, text, done } where `done` means "this is the confirmation".
  */
 export function classifyReply(cmd, message) {
-  const m = ASCII(message)
+  const m = String(message).toLowerCase()
   const q = "'" + cmd + "'"
 
   if (m.indexOf('prikaz ' + q + ' proveden') >= 0) {
@@ -156,7 +150,8 @@ export function classifyReply(cmd, message) {
   if (cmd === 'off' && m.indexOf('pc uz nebezi') >= 0) {
     return { state: 'already', text: 'PC is already off', done: true }
   }
-  if (m.indexOf('neznamy prikaz') >= 0) {
+  // "Neznamy prikaz 'secret on'": the ESP has no secret word set, or a different one.
+  if (m.indexOf("neznamy prikaz '") >= 0 && m.indexOf(cmd + "'") >= 0) {
     return { state: 'rejected', text: 'ESP rejected it. Check the secret word.', done: true }
   }
   return null
