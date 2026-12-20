@@ -4,6 +4,7 @@ import { classifyReply, commandBody, parseMessages, parsePublish, pollUrl, readC
 // How long to wait for the ESP's confirmation, and how often to poll the reply topic.
 const REPLY_TIMEOUT_MS = 20000
 const POLL_EVERY_MS = 2000
+const KEY_LAST = 'lastResult' // JSON { ok, text, time }, shown in the Settings App
 
 function fail(error, message) {
   return { ok: false, error, message }
@@ -11,6 +12,12 @@ function fail(error, message) {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function timeLabel() {
+  const d = new Date()
+  const pad = (n) => (n < 10 ? '0' + n : '' + n)
+  return pad(d.getHours()) + ':' + pad(d.getMinutes())
 }
 
 function httpError(status) {
@@ -37,7 +44,10 @@ AppSideService(
           this.error('request failed: %s', e && e.message)
           return fail('internal', 'Something went wrong on the phone.')
         })
-        .then((result) => res(null, result))
+        .then((result) => {
+          this.remember(result)
+          res(null, result)
+        })
     },
 
     // Every request goes through here, to the configured ntfy server only.
@@ -126,5 +136,14 @@ AppSideService(
       return fail('timeout', 'No reply from ESP')
     },
 
+    remember(result) {
+      if (!result || result.sent) return // "sent" is only an intermediate step
+      try {
+        const text = result.ok ? result.text : result.message
+        this.settings.setItem(KEY_LAST, JSON.stringify({ ok: !!result.ok, text, time: timeLabel() }))
+      } catch (e) {
+        /* not important */
+      }
+    },
   }),
 )

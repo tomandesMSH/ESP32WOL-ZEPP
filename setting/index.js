@@ -47,6 +47,14 @@ function gap(px) {
   return View({ style: { height: px + 'px' } }, [])
 }
 
+function readJson(storage, key) {
+  try {
+    return JSON.parse(storage.getItem(key) || 'null')
+  } catch (e) {
+    return null
+  }
+}
+
 // Plain text field. Empty input clears the value (falls back to the default).
 function textField(storage, key, label, placeholder, hint, first) {
   return View({ style: { ...S.field, ...(first ? {} : S.divider) } }, [
@@ -95,6 +103,7 @@ function secretField(storage, key, label, hint, clean) {
 AppSettingsPage({
   build({ settingsStorage: st }) {
     const conf = readConfig((k) => st.getItem(k))
+    const last = readJson(st, 'lastResult')
     const server = conf.ok ? conf.cfg.server : st.getItem('server') || DEFAULT_SERVER
 
     const statusLines = [
@@ -102,6 +111,11 @@ AppSettingsPage({
         ? line('Ready. Commands go to ' + conf.cfg.server + '/' + conf.cfg.cmdTopic, { fontSize: '14px', lineHeight: '20px', color: C.green })
         : line(conf.message, { fontSize: '14px', lineHeight: '20px', color: C.red }),
       conf.ok ? line('Replies from ' + conf.cfg.replyTopic, S.hint, { marginTop: '4px' }) : null,
+      line(
+        last ? 'Last command ' + last.time + ': ' + last.text : 'No command sent yet.',
+        { fontSize: '14px', lineHeight: '20px', color: !last ? C.muted : last.ok ? C.green : C.red },
+        { marginTop: '8px' },
+      ),
     ]
 
     return View({ style: S.page }, [
